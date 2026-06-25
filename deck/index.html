@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code vs Hermes Agent — Guia comparativo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F172A;          /* slate-900 headings */
+    --body:#475569;         /* slate-600 body (4.5:1+) */
+    --muted:#64748B;        /* slate-500 */
+    --line:#E2E8F0;         /* slate-200 */
+    --primary:#0891B2;      /* cyan-600 UI accent */
+    --primary-2:#22D3EE;
+    --claude:#C2410C;       /* burnt orange (Claude) */
+    --claude-soft:#FFF1EA;
+    --hermes:#4F46E5;       /* indigo-600 (Hermes) */
+    --hermes-soft:#EEF0FF;
+    --bg1:#F8FAFC;
+    --bg2:#ECFEFF;
+    --glass:rgba(255,255,255,.72);
+    --shadow:0 12px 34px rgba(15,23,42,.10);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    font-family:"Open Sans",system-ui,-apple-system,sans-serif;
+    color:var(--body);background:#0F172A;overflow:hidden;-webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.eyebrow,.vs-badge{font-family:"Poppins",system-ui,sans-serif;}
+
+  /* subtle aurora so frosted glass has depth */
+  .aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+  .aurora span{position:absolute;border-radius:9999px;filter:blur(90px);opacity:.18;}
+
+  .deck{position:fixed;inset:0;z-index:1;}
+  .slide{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:7vh 8vw;
+    opacity:0;visibility:hidden;transform:translateY(10px);
+    transition:opacity .5s ease, transform .5s ease, visibility .5s;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+  }
+  .slide.active{opacity:1;visibility:visible;transform:none;}
+  .slide[data-bg="dark"]{background:linear-gradient(155deg,#0F172A,#155E75);color:#E2E8F0;}
+  .slide[data-bg="dark"] h1,.slide[data-bg="dark"] h2{color:#fff;}
+  .slide[data-bg="dark"] .soft{color:#CBD5E1;}
+
+  /* restrained entrance (skill: avoid excessive animation) */
+  .slide.active .pop{animation:rise .5s ease both;}
+  .slide.active .pop:nth-child(1){animation-delay:.04s;}
+  .slide.active .pop:nth-child(2){animation-delay:.12s;}
+  .slide.active .pop:nth-child(3){animation-delay:.20s;}
+  .slide.active .pop:nth-child(4){animation-delay:.28s;}
+  .slide.active .pop:nth-child(5){animation-delay:.36s;}
+  @keyframes rise{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+
+  h1{font-size:clamp(2.1rem,5.4vw,4rem);font-weight:700;line-height:1.06;letter-spacing:-.02em;color:var(--ink);}
+  h2{font-size:clamp(1.7rem,4vw,2.9rem);font-weight:700;line-height:1.12;letter-spacing:-.02em;color:var(--ink);margin-bottom:.25em;}
+  .soft{color:var(--body);font-size:clamp(1.02rem,2vw,1.42rem);line-height:1.6;max-width:820px;font-weight:400;}
+  .soft b{color:var(--ink);font-weight:600;}
+  .slide[data-bg="dark"] .soft b{color:#fff;}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:.55em;font-weight:600;font-size:clamp(.78rem,1.5vw,.95rem);
+    letter-spacing:.08em;text-transform:uppercase;padding:.5em 1.05em;border-radius:999px;
+    background:var(--glass);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.6);box-shadow:var(--shadow);}
+  .eyebrow.claude{color:var(--claude);} .eyebrow.hermes{color:var(--hermes);}
+  .eyebrow .i{width:18px;height:18px;}
+
+  .i{width:22px;height:22px;flex:none;}
+
+  /* glass cards */
+  .cards{display:flex;gap:clamp(16px,2.6vw,32px);flex-wrap:wrap;justify-content:center;margin-top:1.6em;width:100%;}
+  .card{background:var(--glass);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.65);
+    border-radius:20px;padding:clamp(22px,2.6vw,32px);width:min(400px,86vw);text-align:left;box-shadow:var(--shadow);}
+  .slide[data-bg="dark"] .card{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);box-shadow:none;}
+  .card-head{display:flex;align-items:center;gap:.7em;margin-bottom:.7em;}
+  .badge{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;flex:none;}
+  .badge.claude{background:var(--claude-soft);color:var(--claude);}
+  .badge.hermes{background:var(--hermes-soft);color:var(--hermes);}
+  .slide[data-bg="dark"] .badge.claude{background:rgba(194,65,12,.20);color:#FDBA74;}
+  .slide[data-bg="dark"] .badge.hermes{background:rgba(99,102,241,.22);color:#A5B4FC;}
+  .card-head h3{font-size:clamp(1.2rem,2.3vw,1.6rem);font-weight:600;color:var(--ink);}
+  .slide[data-bg="dark"] .card-head h3{color:#fff;}
+  .card p{color:var(--body);font-size:clamp(1rem,1.8vw,1.18rem);line-height:1.6;}
+  .slide[data-bg="dark"] .card p{color:#CBD5E1;}
+  .card ul{list-style:none;margin-top:.4em;display:flex;flex-direction:column;gap:.7em;}
+  .card li{display:flex;align-items:flex-start;gap:.7em;font-size:clamp(.98rem,1.7vw,1.15rem);line-height:1.45;color:var(--body);}
+  .slide[data-bg="dark"] .card li{color:#CBD5E1;}
+  .card li b{color:var(--ink);font-weight:600;}
+  .slide[data-bg="dark"] .card li b{color:#fff;}
+  .chip{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;margin-top:1px;}
+  .chip .i{width:17px;height:17px;}
+  .chip.c{background:var(--claude-soft);color:var(--claude);}
+  .chip.h{background:var(--hermes-soft);color:var(--hermes);}
+  .slide[data-bg="dark"] .chip.c{background:rgba(194,65,12,.22);color:#FDBA74;}
+  .slide[data-bg="dark"] .chip.h{background:rgba(99,102,241,.24);color:#A5B4FC;}
+  .chip.ok{background:rgba(34,197,94,.14);color:#16A34A;}
+
+  /* terminal */
+  .term{width:min(800px,92vw);background:#0B1220;border-radius:14px;overflow:hidden;text-align:left;margin-top:1.3em;
+    border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 50px rgba(0,0,0,.45);font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .term .bar{background:#111A2E;padding:.65em 1em;display:flex;gap:.5em;align-items:center;}
+  .term .bar i{width:12px;height:12px;border-radius:50%;display:block;}
+  .term .bar i:nth-child(1){background:#ff5f57;}.term .bar i:nth-child(2){background:#febc2e;}.term .bar i:nth-child(3){background:#28c840;}
+  .term .bar span{margin-left:.6em;color:#64748B;font-size:.78rem;}
+  .term .body{padding:1.1em 1.3em;font-size:clamp(.82rem,1.55vw,1.05rem);line-height:1.75;color:#CBD5E1;}
+  .term .you{color:#67E8F9;}.term .bot{color:#A5B4FC;}.term .dim{color:#64748B;}.term .ok{color:#4ADE80;}
+  .cursor{display:inline-block;width:.55ch;height:1.05em;background:#67E8F9;vertical-align:-2px;animation:blink 1s steps(1) infinite;}
+  @keyframes blink{50%{opacity:0;}}
+
+  /* comparison table */
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:clamp(12px,2vw,22px);width:min(980px,94vw);margin-top:1.1em;align-items:stretch;}
+  .col{background:var(--glass);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.65);border-radius:18px;
+    padding:clamp(16px,2.2vw,26px);text-align:left;box-shadow:var(--shadow);}
+  .slide[data-bg="dark"] .col{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);box-shadow:none;}
+  .col-head{display:flex;align-items:center;gap:.6em;margin-bottom:.4em;padding-bottom:.7em;border-bottom:1px solid var(--line);}
+  .slide[data-bg="dark"] .col-head{border-color:rgba(255,255,255,.12);}
+  .col-head .badge{width:38px;height:38px;border-radius:11px;}
+  .col-head h3{font-size:clamp(1.05rem,2vw,1.4rem);font-weight:600;color:var(--ink);}
+  .slide[data-bg="dark"] .col-head h3{color:#fff;}
+  .row{display:flex;align-items:flex-start;gap:.6em;padding:.55em 0;font-size:clamp(.92rem,1.6vw,1.1rem);line-height:1.4;color:var(--body);border-top:1px solid var(--line);}
+  .slide[data-bg="dark"] .row{color:#CBD5E1;border-color:rgba(255,255,255,.08);}
+  .row:first-of-type{border-top:none;}
+  .row b{color:var(--ink);font-weight:600;}
+  .slide[data-bg="dark"] .row b{color:#fff;}
+  .row.center{justify-content:center;}
+  .row .i{width:19px;height:19px;margin-top:1px;color:var(--muted);}
+  .vs-mid{display:flex;align-items:center;justify-content:center;}
+  .vs-badge{font-weight:700;font-size:clamp(.85rem,1.6vw,1.05rem);color:var(--muted);background:var(--glass);
+    border:1px solid var(--line);border-radius:12px;padding:.4em .7em;letter-spacing:.05em;}
+  .slide[data-bg="dark"] .vs-badge{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#CBD5E1;}
+
+  .pillrow{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:1em;}
+  .factor{display:inline-flex;align-items:center;gap:.6em;background:var(--glass);border:1px solid rgba(255,255,255,.6);
+    border-radius:14px;padding:.7em 1.1em;font-size:clamp(.92rem,1.6vw,1.1rem);box-shadow:var(--shadow);color:var(--body);}
+  .slide[data-bg="dark"] .factor{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#E2E8F0;box-shadow:none;}
+  .factor b{color:var(--ink);font-weight:600;} .slide[data-bg="dark"] .factor b{color:#fff;}
+  .factor .i{width:20px;height:20px;color:var(--primary);}
+
+  /* navigation */
+  .nav{position:fixed;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:9px;z-index:50;}
+  .dot{width:9px;height:9px;border-radius:50%;background:rgba(100,116,139,.4);cursor:pointer;transition:.3s;}
+  .dot.on{background:var(--primary);width:26px;border-radius:5px;}
+  .arrow{position:fixed;top:50%;transform:translateY(-50%);z-index:50;width:50px;height:50px;border-radius:12px;
+    border:1px solid var(--line);cursor:pointer;background:var(--glass);backdrop-filter:blur(10px);color:var(--ink);
+    font-size:1.5rem;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);transition:transform .18s,background .18s;}
+  .arrow:hover{background:#fff;transform:translateY(-50%) scale(1.06);}
+  .arrow:focus-visible{outline:3px solid var(--primary);outline-offset:2px;}
+  .arrow.prev{left:18px;}.arrow.next{right:18px;}
+  .counter{position:fixed;top:18px;right:22px;z-index:50;font-weight:600;color:var(--muted);font-size:.9rem;
+    background:var(--glass);border:1px solid var(--line);padding:.3em .85em;border-radius:999px;}
+  .hint{position:fixed;bottom:50px;left:0;right:0;text-align:center;color:var(--muted);font-size:.84rem;z-index:40;animation:fade 2.5s ease 3.5s forwards;}
+  @keyframes fade{to{opacity:0;}}
+
+  @media (max-width:720px){
+    .cards{flex-direction:column;align-items:center;}
+    .vs{grid-template-columns:1fr;}
+    .vs-mid{padding:.1em 0;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .slide,.slide.active .pop,.cursor{animation:none!important;transition:opacity .2s ease!important;}
+    .slide.active .pop{opacity:1;transform:none;}
+  }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true">
+  <span style="width:520px;height:520px;background:#22D3EE;top:-140px;left:-100px;"></span>
+  <span style="width:460px;height:460px;background:#4F46E5;bottom:-160px;right:-120px;"></span>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- 1. CAPA -->
+  <section class="slide active" data-bg="dark">
+    <span class="eyebrow" style="color:#67E8F9;">Guia comparativo</span>
+    <h1 class="pop" style="margin-top:.5em;">Claude Code <span style="color:#67E8F9;">vs</span> Hermes Agent</h1>
+    <p class="soft pop" style="margin-top:.7em;">Dois agentes de IA, dois propósitos. Um panorama objetivo de <b>o que são</b>, <b>como se diferenciam</b> e <b>quando usar cada um</b>.</p>
+    <p class="soft pop" style="margin-top:1.6em;font-size:.95rem;color:#94A3B8;">Use as setas ← → ou clique para avançar</p>
+  </section>
+
+  <!-- 2. VISÃO GERAL -->
+  <section class="slide" data-bg="dark">
+    <h2 class="pop">Visão geral</h2>
+    <p class="soft pop">Ambos interpretam linguagem natural e executam tarefas. A diferença está no <b>foco</b> e na <b>superfície</b> em que operam.</p>
+    <div class="cards">
+      <div class="card pop">
+        <div class="card-head">
+          <span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+          <h3>Claude Code</h3>
+        </div>
+        <p>Agente de codificação da <b>Anthropic</b>, executado no terminal e no editor. Especializado em <b>engenharia de software</b>.</p>
+      </div>
+      <div class="card pop">
+        <div class="card-head">
+          <span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span>
+          <h3>Hermes Agent</h3>
+        </div>
+        <p>Agente de uso geral da <b>Nous Research</b>, com memória persistente. Opera em <b>várias plataformas</b> (chat, e-mail, CLI).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. O QUE É CLAUDE CODE -->
+  <section class="slide">
+    <span class="eyebrow claude pop"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Claude Code</span>
+    <h2 class="pop" style="margin-top:.5em;">Um agente especialista em código</h2>
+    <p class="soft pop">Roda no seu ambiente de desenvolvimento e atua diretamente no projeto. Você descreve o objetivo — <i>"crie um endpoint de login"</i> — e ele <b>escreve o código, corrige erros, roda testes e itera</b> de forma autônoma, mantendo você no controle.</p>
+    <div class="cards" style="max-width:880px;">
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><h3 style="font-size:1.1rem;">No seu ambiente</h3></div>
+        <p style="font-size:1rem;">Enxerga todos os arquivos do projeto e suas conexões.</p>
+      </div>
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg></span><h3 style="font-size:1.1rem;">Foco em engenharia</h3></div>
+        <p style="font-size:1rem;">Otimizado para criar, depurar e refatorar software.</p>
+      </div>
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg></span><h3 style="font-size:1.1rem;">Modelos Claude</h3></div>
+        <p style="font-size:1rem;">Usa os modelos da Anthropic por padrão.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. EXEMPLO CLAUDE CODE -->
+  <section class="slide">
+    <span class="eyebrow claude pop"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Exemplo prático</span>
+    <h2 class="pop" style="margin-top:.4em;">Da instrução ao código pronto</h2>
+    <div class="term pop">
+      <div class="bar"><i></i><i></i><i></i><span>claude — projeto/app</span></div>
+      <div class="body">
+        <div><span class="dim">$</span> <span class="you">você ›</span> crie uma landing page responsiva com formulário de contato</div>
+        <div style="margin-top:.5em;"><span class="bot">claude code</span> <span class="dim">criando index.html e styles.css…</span> <span class="ok">✓</span></div>
+        <div><span class="dim">validando responsividade (375 / 768 / 1440)…</span> <span class="ok">✓</span></div>
+        <div><span class="dim">rodando lint e testes…</span> <span class="ok">✓ tudo passou</span></div>
+        <div style="margin-top:.5em;"><span class="dim">$</span> <span class="cursor"></span></div>
+      </div>
+    </div>
+    <p class="soft pop" style="margin-top:1.1em;font-size:1.1rem;">Outras tarefas comuns: <b>corrigir um bug</b>, <b>explicar código legado</b>, <b>escrever testes</b>, <b>refatorar um módulo</b>.</p>
+  </section>
+
+  <!-- 5. O QUE É HERMES -->
+  <section class="slide">
+    <span class="eyebrow hermes pop"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg> Hermes Agent</span>
+    <h2 class="pop" style="margin-top:.5em;">Um agente de uso geral, em todo lugar</h2>
+    <p class="soft pop">Open-source e auto-hospedado, o Hermes opera por <b>WhatsApp, Telegram, Discord, Slack, e-mail e CLI</b> a partir de uma mesma base. Tem <b>memória persistente</b> — aprende com o uso — e é <b>model-agnostic</b>: conecta-se a 300+ modelos.</p>
+    <div class="cards" style="max-width:880px;">
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/></svg></span><h3 style="font-size:1.1rem;">Multiplataforma</h3></div>
+        <p style="font-size:1rem;">Uma identidade e uma memória em todos os canais.</p>
+      </div>
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/><path d="M19 16H6a2 2 0 0 0-2 2"/></svg></span><h3 style="font-size:1.1rem;">Memória persistente</h3></div>
+        <p style="font-size:1rem;">Retém contexto e cria habilidades ao longo do tempo.</p>
+      </div>
+      <div class="card pop" style="width:min(260px,86vw);">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="m20 4-8 8"/><path d="M8 20H4v-4"/><path d="m4 20 8-8"/></svg></span><h3 style="font-size:1.1rem;">Model-agnostic</h3></div>
+        <p style="font-size:1rem;">Você escolhe o modelo — inclusive o Claude.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. EXEMPLO HERMES -->
+  <section class="slide">
+    <span class="eyebrow hermes pop"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg> Exemplo prático</span>
+    <h2 class="pop" style="margin-top:.4em;">Orquestração no dia a dia</h2>
+    <div class="term pop">
+      <div class="bar"><i></i><i></i><i></i><span>hermes — canal: Telegram</span></div>
+      <div class="body">
+        <div><span class="you">você ›</span> todo dia útil às 8h, envie o resumo de vendas e os erros de produção</div>
+        <div style="margin-top:.5em;"><span class="bot">hermes</span> <span class="dim">tarefa recorrente agendada</span> <span class="ok">✓</span></div>
+        <div><span class="dim">fontes conectadas: Stripe, Sentry</span> <span class="ok">✓</span></div>
+        <div style="margin-top:.5em;"><span class="you">você ›</span> pesquise a documentação da nova API e resuma</div>
+        <div><span class="bot">hermes</span> <span class="dim">buscando na web e sintetizando…</span> <span class="cursor"></span></div>
+      </div>
+    </div>
+    <p class="soft pop" style="margin-top:1.1em;font-size:1.1rem;">Casos típicos: <b>automações recorrentes</b>, <b>pesquisa na web</b>, <b>integração entre apps</b> e <b>assistência persistente</b>.</p>
+  </section>
+
+  <!-- 7. DIFERENÇA -->
+  <section class="slide" data-bg="dark">
+    <h2 class="pop">Onde eles se diferenciam</h2>
+    <div class="vs">
+      <div class="col pop">
+        <div class="col-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><h3>Claude Code</h3></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg><span><b>Foco:</b> engenharia de software</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span><b>Superfície:</b> terminal e editor</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg><span><b>Modelo:</b> Anthropic (Claude)</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6M12 4v16"/></svg><span><b>Contexto:</b> o projeto inteiro</span></div>
+      </div>
+      <div class="vs-mid pop"><span class="vs-badge">VS</span></div>
+      <div class="col pop">
+        <div class="col-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span><h3>Hermes Agent</h3></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span><b>Foco:</b> automação de uso geral</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/></svg><span><b>Superfície:</b> chat, e-mail, CLI</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4"/><path d="m20 4-8 8"/><path d="M8 20H4v-4"/><path d="m4 20 8-8"/></svg><span><b>Modelo:</b> 300+ (à escolha)</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/></svg><span><b>Contexto:</b> memória persistente</span></div>
+      </div>
+    </div>
+    <p class="soft pop" style="margin-top:1em;font-size:1.05rem;">Em resumo: <b>Claude Code</b> é o especialista em construção de software; <b>Hermes</b> é o orquestrador de uso geral.</p>
+  </section>
+
+  <!-- 8. CAPACIDADES SOBREPOSTAS -->
+  <section class="slide" data-bg="dark">
+    <h2 class="pop">Capacidades que se sobrepõem</h2>
+    <p class="soft pop">Os dois são agentes autônomos e cobrem tarefas semelhantes. A escolha raramente é sobre <i>"consegue ou não"</i> — e sim sobre adequação.</p>
+    <div class="vs" style="grid-template-columns:1.4fr auto auto;width:min(740px,94vw);">
+      <div class="col pop">
+        <div class="col-head"><h3>Capacidade</h3></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>Escrever código</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg><span>Criar um site</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V7a3 3 0 0 1 6 0v2"/><rect x="7" y="9" width="10" height="9" rx="5"/><path d="M3 13h4M17 13h4"/></svg><span>Corrigir bugs autonomamente</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Pesquisar e explicar</span></div>
+      </div>
+      <div class="col pop" style="min-width:84px;">
+        <div class="col-head" style="justify-content:center;"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+      </div>
+      <div class="col pop" style="min-width:84px;">
+        <div class="col-head" style="justify-content:center;"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div class="row center"><span class="chip ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+      </div>
+    </div>
+    <div class="pillrow pop">
+      <span class="factor"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg> O que muda é o <b>foco</b></span>
+      <span class="factor"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> e a <b>superfície</b> de trabalho</span>
+    </div>
+  </section>
+
+  <!-- 9. COMO USAR -->
+  <section class="slide">
+    <h2 class="pop">Como começar</h2>
+    <div class="cards">
+      <div class="card pop">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><h3>Claude Code</h3></div>
+        <ul>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><span>Abra o <b>terminal</b> no seu projeto</span></li>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>Execute <b>claude</b> e faça login</span></li>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/></svg></span><span>Descreva a tarefa em <b>linguagem natural</b></span></li>
+        </ul>
+      </div>
+      <div class="card pop">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span><h3>Hermes Agent</h3></div>
+        <ul>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg></span><span><b>Instale</b> (macOS, Windows ou Linux)</span></li>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0Z"/><path d="M12 16v6"/></svg></span><span>Conecte um <b>canal</b> e escolha o <b>modelo</b></span></li>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/></svg></span><span><b>Envie mensagens</b> com instruções e tarefas</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. QUANDO USAR -->
+  <section class="slide">
+    <h2 class="pop">Quando usar cada um</h2>
+    <div class="cards">
+      <div class="card pop">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><h3>Prefira Claude Code</h3></div>
+        <ul>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span>Construir ou evoluir <b>aplicações e sites</b></span></li>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V7a3 3 0 0 1 6 0v2"/><rect x="7" y="9" width="10" height="9" rx="5"/><path d="M3 13h4M17 13h4"/></svg></span><span><b>Depurar</b> e corrigir código com contexto</span></li>
+          <li><span class="chip c"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/></svg></span><span><b>Entender</b> bases de código existentes</span></li>
+        </ul>
+      </div>
+      <div class="card pop">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span><h3>Prefira Hermes</h3></div>
+        <ul>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/></svg></span><span>Assistência <b>via chat e mobile</b></span></li>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><b>Automações recorrentes</b> e alertas</span></li>
+          <li><span class="chip h"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span><b>Pesquisa</b> e memória de longo prazo</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="soft pop" style="margin-top:1.2em;font-size:1.08rem;">Não são excludentes: equipes frequentemente <b>combinam os dois</b>.</p>
+  </section>
+
+  <!-- 11. RESUMO / FIM -->
+  <section class="slide" data-bg="dark">
+    <span class="eyebrow" style="color:#67E8F9;">Em uma frase</span>
+    <h1 class="pop" style="margin-top:.5em;font-size:clamp(1.8rem,4.6vw,3.2rem);">Especialista vs. orquestrador</h1>
+    <div class="cards" style="margin-top:1.4em;">
+      <div class="card pop">
+        <div class="card-head"><span class="badge claude"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><h3>Claude Code</h3></div>
+        <p>O <b>especialista em software</b>, no seu ambiente de desenvolvimento.</p>
+      </div>
+      <div class="card pop">
+        <div class="card-head"><span class="badge hermes"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg></span><h3>Hermes Agent</h3></div>
+        <p>O <b>orquestrador de uso geral</b>, presente em todos os canais e com memória.</p>
+      </div>
+    </div>
+    <p class="soft pop" style="margin-top:1.6em;font-size:.95rem;color:#94A3B8;">Obrigado.</p>
+  </section>
+
+</div>
+
+<!-- navegação -->
+<button class="arrow prev" onclick="go(-1)" aria-label="Slide anterior">‹</button>
+<button class="arrow next" onclick="go(1)" aria-label="Próximo slide">›</button>
+<div class="counter"><span id="cur">1</span> / <span id="tot">11</span></div>
+<div class="nav" id="dots"></div>
+<div class="hint">Use as setas ← → do teclado, clique nas marcas ou nas setas laterais</div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  const dots=document.getElementById('dots');
+  let i=0;
+  document.getElementById('tot').textContent=slides.length;
+  slides.forEach((_,n)=>{
+    const d=document.createElement('div');d.className='dot'+(n===0?' on':'');
+    d.onclick=(e)=>{e.stopPropagation();show(n);};dots.appendChild(d);
+  });
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    [...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));
+    document.getElementById('cur').textContent=i+1;
+  }
+  function go(step){show(i+step);}
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown')go(1);
+    if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1);
+    if(e.key==='Home')show(0);
+    if(e.key==='End')show(slides.length-1);
+  });
+  document.getElementById('deck').addEventListener('click',e=>{
+    if(e.target.closest('.arrow,.dot'))return;
+    go(1);
+  });
+  let x0=null;
+  addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+  addEventListener('touchend',e=>{
+    if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;
+    if(Math.abs(dx)>50)go(dx<0?1:-1);x0=null;
+  });
+</script>
+</body>
+</html>
